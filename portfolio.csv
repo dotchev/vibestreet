@@ -1,7 +1,7 @@
 ticker,name,shares,price,value,avg_cost,pl_dollar,pl_percent
-VOO,Vanguard S&P 500 ETF,70,675.99,47319.30,678.04,-143.50,-0.30
-VXUS,Vanguard Total International Stock ETF,163,80.92,13189.96,85.43,-735.13,-5.28
-AVUV,Avantis U.S. Small Cap Value ETF,41,119.72,4908.52,119.84,-4.92,-0.10
-BND,Vanguard Total Bond Market ETF,271,71.59,19400.89,73.55,-531.16,-2.66
-IAU,iShares Gold Trust,90,76.38,6874.20,88.87,-1124.10,-14.05
+VOO,Vanguard S&P 500 ETF,70,693.38,48536.60,678.04,1073.80,2.26
+VXUS,Vanguard Total International Stock ETF,163,82.64,13470.32,85.43,-454.77,-3.27
+AVUV,Avantis U.S. Small Cap Value ETF,41,122.22,5011.02,119.84,97.58,1.99
+BND,Vanguard Total Bond Market ETF,271,70.56,19121.76,73.55,-810.29,-4.07
+IAU,iShares Gold Trust,90,72.88,6559.20,88.87,-1439.10,-17.99
 $CASH,Cash,5758.32,1,5758.32,1,0.00,0.00
