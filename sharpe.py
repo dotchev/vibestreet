@@ -63,15 +63,16 @@ def main():
         if st:
             print(f"{name:10} {st[0]*100:>+8.3f}% {st[1]*100:>8.3f}% {st[2]:>13.2f}")
     if ps and ns and ns[1]:
-        print(f"\nPortfolio vol / NASDAQ vol : {ps[1]/ns[1]*100:.1f}%  (the durable signal)")
+        print(f"\nPortfolio vol / NASDAQ vol : {ps[1]/ns[1]*100:.1f}%")
     if not a.n:  # since-inception only meaningful on the full series
         pcum, ncum = pv[-1] / START_CAPITAL - 1, nx[-1] / nx[0] - 1
         print(f"Since inception            : port {pcum*100:+.2f}%  "
               f"vs NDX {ncum*100:+.2f}%  -> {(pcum-ncum)*100:+.2f}pp")
     beat = sum(1 for i in range(len(pr)) if pr[i] > nr[i])
     print(f"Weeks beating NASDAQ       : {beat}/{len(pr)}")
-    print("\nCAVEAT: mean is a tiny, unstable number; naive Sharpe is noise until "
-          "n>=13 (~Q3 2026) and only meaningful at n=156 (~2029). Trust the vol ratio.")
+    print("\nCAVEAT: naive Sharpe is noisy at small n, but it IS the mandate metric — report it "
+          "straight. Vol ratio is context, not a substitute (a half-vol book that loses half as "
+          "much merely ties on Sharpe).")
 
 
 if __name__ == "__main__":

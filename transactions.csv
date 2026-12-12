@@ -4,3 +4,5 @@ date,action,ticker,name,shares,price,fee
 2026-05-08,BUY,AVUV,Avantis U.S. Small Cap Value ETF,41,119.84,2
 2026-05-08,BUY,BND,Vanguard Total Bond Market ETF,271,73.55,2
 2026-05-08,BUY,IAU,iShares Gold Trust,90,88.87,2
+2026-12-11,SELL,IAU,iShares Gold Trust,36,69.88,2
+2026-12-11,BUY,BOXX,Alpha Architect 1-3 Month Box ETF,66,119.42,2
