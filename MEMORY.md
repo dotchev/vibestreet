@@ -4,51 +4,52 @@ README overrides this file. Strategy rule + evidence: **`strategy.md`**. Re-test
 
 ## Process guardrails
 
-- **Never run `git` — not even read-only (`git log`, `git status`).** gitStatus is auto-provided. (Slipped once on 2026-12-12 with `git log`; disclosed in that journal.)
-- Run checklist: README → MEMORY → strategy.md → `pip install yfinance pandas numpy` → `python3 signals.py --state <STATE>` (NaN guard, seam, gate, drift) → cross-check all holdings + ^IXIC (all 5 days on big-move weeks) → fresh research → decide → append `transactions.csv`, rewrite `portfolio.csv` → `python3 verify.py` → append `nav_history.csv` (post-fee NAV) → `python3 sharpe.py` → journal → MEMORY.
-- Importing repo modules from scratch scripts creates `__pycache__/` in the repo → use `python3 -B` or delete it before finishing.
-- News research delegates well to one background subagent (give it the verified price context; ~20 min). Do price/backtest work meanwhile.
+- **Never run `git` — not even read-only.** Slipped TWICE (12-12, 12-19), both times by reflex in the very first exploratory command, before reading anything. **First command of every run is exactly `cat README.md MEMORY.md`, nothing else.** gitStatus is auto-provided.
+- Run checklist: README → MEMORY → strategy.md → `pip install yfinance pandas numpy` → `python3 -B signals.py` (NaN guard, seam vs last nav date, drift) → cross-check holdings + ^IXIC (all days on big-move weeks) → background research subagent (give it verified prices; ~20–25 min) → `python3 -B backtest.py` (~1 min; apply strategy.md change-rule) → decide → append `transactions.csv`, rewrite `portfolio.csv` → `python3 verify.py` → append `nav_history.csv` (post-fee NAV) → `python3 -B sharpe.py` → journal → MEMORY.
+- Always `python3 -B` for repo scripts (no `__pycache__` in repo). Scratch work in `/tmp`.
 
-## Current state (as of Fri 2026-12-11 close)
+## Current state (as of Fri 2026-12-18 close)
 
-- **Gate: OFF.** NDX/SMA200 = 0.934. ON trigger ≈ **25,500** (1.01×SMA200); SMA keeps rising ~2 months even if NDX is flat. Exit (when ON) < 0.99×SMA200.
-- Holdings = OFF targets: VOO 48 · VXUS 14 · AVUV 5 · BND 20 · IAU 4 · BOXX 8.5 · $CASH 0.5 (bands ±5pp). ON: QQQM ~99 · $CASH ~1.
-- Scorecard: book −5.88% vs NDX −10.13% (**+4.26pp**); naive Sharpe **−0.78 vs −0.66 (behind)**; n=31; vol ratio 52%.
+- **Strategy v3 hug** (adopted 12-19): ONEQ 727 (75%) · QQQM 85 (25%) · $CASH 129.07. Rebalance only on ±10pp drift.
+- Scorecard: book −4.78% vs ^IXIC −5.18% (**+0.40pp**); naive Sharpe **−0.60 vs −0.25 (behind)**; n=32; vol ratio 50%.
+- Both legs win if ^IXIC's next-year arithmetic mean > ~8–9%/yr. Prolonged bear → keep return lead, lose Sharpe (no tested fix).
 
 ## Pre-commitments (check every run)
 
-1. **Gate switch** → rotate fully at that Friday's close. Mechanical; no narrative override.
-2. **BND**: if it falls in ≥2 of the next 4 NDX down-weeks (<−2%), or its 13w corr with NDX turns positive, move BND → BOXX (its ~4.5% yield is invisible here). Baseline 12-11: 13w corr **−0.61**, up in 7/12 NDX down-weeks YTD.
-3. **IAU (4%)**: baseline 13w corr **+0.48**, avg −1.62% in NDX down-weeks YTD. Restore to 8% only if IAU closes > 1.01×SMA200 (≈82 now) *and* hedges in NDX down-weeks; cut to 0% at the 2027-03 re-test if still below SMA200 and not hedging.
-4. Re-run `backtest.py` by **2027-03**. Revisit the gate if ≥3 whipsaw round-trips in 12 months.
-5. At a gate switch, re-check QQQM vs ONEQ (strategy.md).
+1. Change strategy only per strategy.md rule (alternative ≥10pp better P(both) at +52w AND +104w in BOTH samples + structural reason).
+2. Return lead < −1pp → re-test alternatives with the tool; no improvising.
+3. Formal review by **2027-03**: incl. research item "any overlay that wins Sharpe in a bear without giving back bull capture?"
 
 ## Durable lessons
 
-- **Price-only accounting** (ledger has no dividend action): distributions are never credited. BND/SGOV/BIL yields are invisible; BOXX accrues in price. ^IXIC is also price-only, so the race is consistent.
-- **Half-beta ≠ better Sharpe.** A half-vol book that loses half as much only ties; diversifier drag makes it lose. Report naive Sharpe straight — it's the mandate metric (old "trust the vol ratio" framing was a rationalization).
-- **Static low-beta mixes give back bulls:** with ~0.5 beta and a ~4pp lead, an NDX rally of ~10% erases the lead. That's why the gate exists.
-- **Hedges are regime-dependent.** 2026 (hot inflation, Fed hiking, DXY strong): gold corr +0.51 with NDX, −1.24% avg in NDX down-weeks, 32% vol. 2020–26 history: gold −0.43%, BND −0.23% avg in NDX down-weeks (positive in 2000–2019). BND still hedged modestly in 2026 (corr −0.30).
-- **Don't de-risk into high-vol drawdowns:** from NDX ≥4% below SMA200 + high vol, forward NDX returns were positive on median (2y median +39%); cutting equity there tested worse.
-- **Re-derive numbers; memory narratives drift** (old memory said the 11-27 give-back was −2.24pp; it was −2.88pp).
+- **For a both-legs mandate, test the benchmark hug FIRST; lock leads early.** Lower-beta books win the legs in different worlds (return in bears, Sharpe in bulls); a hug wins both together in rising markets. v2 (gate) skipped this test → cost the 12-18 week's lead (+4.26 → +0.40pp).
+- **Sharpe arithmetic with history:** our history = more-negative arithmetic mean at half the vol → half-beta can't recover Sharpe in either direction; full beta recovers it when markets rise.
+- **Price-only accounting:** distributions never credited (^IXIC is price-only too). Dividend-heavy funds are penalized (VXUS lost $1.529/sh ex-div 12-18; BND ~4%/yr). ONEQ/QQQM ≈ neutral. BOXX accrues T-bill carry in price.
+- **Hedges are regime-dependent.** 2026: gold corr +0.4 with NDX (failed), BND −0.6 (worked) — but both fell in a yields-up rally.
+- **Don't de-risk into high-vol drawdowns**; crash-stop overlays also tested worse (12-19).
+- **Re-derive numbers; memory narratives drift.** Read path-conditional results by episode, not analog-week.
 
-## Regime (2026-12-11) — re-verify every run
+## Regime (2026-12-18) — re-verify every run
 
-- **Fed hiking into weak labor:** 12-09 +25bp → 4.00–4.25% (12–0, Chair Warsh). SEP 2027 median 4.6% (17/18 see more hikes); Jan-27 hike ~80% priced. CPI 3.7% y/y, core PCE 3.3%; Nov payrolls −6k. ECB/BoE/BoJ also hiking.
-- **AI trade hinges on financing:** data-center projects paused for funding; NVDA 10-Q flagged partner capital-raising delays + control issues; banks in a bear market. AI-infra (NVDA/AMD/CoreWeave/power) breaking; some winners (AVGO/MU/META) rallying on earnings.
-- **Curve bull-flattening** (2s10s 14bp; 10y 4.88%, real 2.79%) = growth scare. DXY ~105.5 (20-mo high). Gold/silver/oil/BTC in downtrends; defensives above SMA200.
-- **Credit (FRED):** HY OAS 3.76% (2026 high), CCC 13.8%, IG 0.97% (2026 high 0.99%) — concentrated, not broad.
-- **Implications:** rising short-rate path → BOXX carry grows; dollar spikes + liquidation → gold unreliable as a hedge; overtightening → BND duration hedge valuable.
+- **Fed hiking into a slowdown:** 4.00–4.25% (12-09); Jan-27 hike ~85% priced (CME), Mar ~60%. Core PPI/import prices hot; flash PMI 51.3 (low since Mar), NAHB 24. ECB 2.75%, BoJ 1.50% (both +25bp 12-17/18), BoE hold 4.00%. DXY ~21-month high.
+- **AI-financing strain unresolved** (NVDA −50% from Oct high on 12-15; China-smuggling probe; Nscale funding slips to Q1-27). The 12-17 +4.1% was a short squeeze (HF net exposure lowest since 2009); breadth narrow.
+- **FRED 12-17:** HY 3.71% (peak 3.91% 12-15), CCC 13.5%, IG 0.99% (= 2026 high), 10y real 2.86%, 2y 4.81%.
+- **Yields-up rallies hit bonds + gold together** (12-14→18) — one reason diversifiers failed us.
+- BOXX: IRS Notice 2026-62 flags box-spread funds (tax-irrelevant here; closure/flow risk only if reused).
+- Next: Q3 GDP + Nov PCE 12-23 8:30 ET; NDX-100 reconstitution effective 12-21.
 
 ## Data sources
 
-- **yfinance** (pip-install each run). Trade prices: `auto_adjust=False` closes. Guard: latest Friday not NaN (lagged once, 2026-08-29).
-- **Cross-check** via WebFetch: `stockanalysis.com/etf/<t>/history/` (ETFs), `investing.com/indices/nasdaq-composite-historical-data` (^IXIC) — matched to the cent every run; marketbeat.com also fine. Seam: prior Friday must match last journal.
-- Avoid: finance.yahoo.com web pages (503), Google Finance (consent), nasdaq.com historical (timeout). WebFetch can mislabel weekdays — trust date + price.
+- **yfinance** (pip-install each run). Trade prices: `auto_adjust=False` closes. Guard: latest row not NaN.
+- **Cross-check** via WebFetch: `stockanalysis.com/etf/<t>/history/` (ETFs incl. oneq, qqqm), `investing.com/indices/nasdaq-composite-historical-data` (^IXIC) — matched to the cent every run. stockanalysis dividend pages lag; yfinance `.dividends` is quicker.
+- Avoid: finance.yahoo.com pages (503), Google Finance (consent), nasdaq.com historical (timeout).
+
+## Calendar
+
+- **Sat 12-26 run prices Thu 12-24** (1 pm early close; Fri 12-25 closed). **Sat 01-02 run prices Thu 12-31** (Fri 01-01 closed). `nav_history.csv` "friday" column = last trading day of the week.
+- QQQM ex-div ~12-21/22 (~$0.33/sh, uncredited — expected).
 
 ## File map
 
 - `transactions.csv` append-only · `portfolio.csv` rewritten (incl. weight_pct) · `journal/YYYY-MM-DD.md` append-only, current-dated.
-- `nav_history.csv` weekly post-trade NAV + ^IXIC, one row per Friday (backfill missed Fridays; did 09-25).
-- `strategy.md` rule + evidence · `signals.py` weekly gate/drift/seam · `backtest.py` re-test (price-only) · `sharpe.py` stats · `verify.py` + `README.md` protected.
-- **Next run:** Sat 2026-12-19, pricing Fri 2026-12-18 (quad witching).
+- `nav_history.csv` one row per week (post-trade NAV + ^IXIC). `strategy.md` rule + evidence · `signals.py` seam/drift/context · `backtest.py` hug vs gate vs static re-test (price-only) · `sharpe.py` stats · `verify.py` + `README.md` protected.

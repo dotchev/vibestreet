@@ -1,65 +1,52 @@
 #!/usr/bin/env python3
-"""Weekly signal + drift check for the VibeStreet book (analysis only; verify.py does reconciliation).
+"""Weekly price/seam/drift check for the VibeStreet book (analysis only; verify.py does reconciliation).
 
-Usage: python3 signals.py [--friday YYYY-MM-DD] [--state OFF|ON]
-  --state = trend state recorded in MEMORY.md from the previous run (hysteresis needs it).
-
-Prints: (1) latest closes, NaN guard, and the prior-Friday seam for every holding + ^IXIC;
-(2) the NDX trend-gate (Friday close vs 200-day SMA, +/-1% hysteresis); (3) the portfolio
-marked at the latest close, with drift vs the target weights of the active state.
-Strategy spec and evidence: strategy.md.  Requires: pip install yfinance pandas
+Usage: python3 -B signals.py [--asof YYYY-MM-DD]
+Prints: (1) latest closes + NaN guard + seam vs the last nav_history.csv date (holiday-safe) for every
+holding, ONEQ, QQQM, ^IXIC; (2) context: ^IXIC/SMA200 and rv20 (inputs to backtest.py path-conditional
+re-test — NOT a trading trigger since v3); (3) book marked at the latest close, drift vs v3 targets.
+Strategy spec: strategy.md.  Requires: pip install yfinance pandas
 """
 import argparse
 import csv
+import pandas as pd
 import yfinance as yf
 
-# Target weights by trend state (see strategy.md). $CASH = fee buffer.
-TARGETS = {
-    "OFF": {"VOO": .48, "VXUS": .14, "AVUV": .05, "BND": .20, "IAU": .04, "BOXX": .085, "$CASH": .005},
-    "ON":  {"QQQM": .99, "$CASH": .01},
-}
-ENTER, EXIT = 1.01, 0.99  # hysteresis around the 200-day SMA
+TARGETS = {"ONEQ": .75, "QQQM": .25}  # v3 hug; $CASH = fee buffer only (~0.1%)
+BAND = .10  # rebalance when a sleeve drifts > 10pp from target
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--friday", help="last trading day to use (default: latest available)")
-    ap.add_argument("--state", default="OFF", choices=["OFF", "ON"])
-    ap.add_argument("--portfolio", default="portfolio.csv")
+    ap.add_argument("--asof", help="last trading day to use (default: latest available)")
     a = ap.parse_args()
-
-    rows = list(csv.DictReader(open(a.portfolio)))
-    held = {r["ticker"]: float(r["shares"]) for r in rows}
-    tickers = sorted({t for t in held if t != "$CASH"} | {"QQQM", "BOXX", "^IXIC"})
+    held = {r["ticker"]: float(r["shares"]) for r in csv.DictReader(open("portfolio.csv"))}
+    seam = list(csv.DictReader(open("nav_history.csv")))[-1]["friday"]
+    tickers = sorted({t for t in held if t != "$CASH"} | set(TARGETS) | {"^IXIC"})
     px = yf.download(tickers, period="15mo", auto_adjust=False, progress=False)["Close"]
-    if a.friday:
-        px = px.loc[:a.friday]
+    px = px[px["^IXIC"].notna() | px.drop(columns="^IXIC").notna().any(axis=1)]
+    if a.asof:
+        px = px.loc[:a.asof]
     last = px.index[-1]
-    nan = [t for t in tickers if px[t].isna().iloc[-1]]
-    print(f"Latest row: {last.date()}  NaN: {nan or 'none'}  (if NaN: yfinance lag — retry/cross-check)")
-    print(f"Prior-week seam ({px.index[-6].date()}) vs latest:")
+    nan = [t for t in tickers if pd.isna(px[t].iloc[-1])]
+    print(f"Latest row: {last.date()} ({last.day_name()})  NaN: {nan or 'none'}  (NaN => yfinance lag: retry/cross-check)")
+    print(f"Seam = last nav_history date {seam} -> latest:")
     for t in tickers:
-        print(f"  {t:6} {px[t].iloc[-6]:>10.2f} -> {px[t].iloc[-1]:>10.2f}  ({(px[t].iloc[-1]/px[t].iloc[-6]-1)*100:+.2f}%)")
+        p0 = px[t].loc[:seam].iloc[-1]
+        print(f"  {t:6} {p0:>10.2f} -> {px[t].iloc[-1]:>10.2f}  ({(px[t].iloc[-1]/p0-1)*100:+.2f}%)")
 
     ix = px["^IXIC"].dropna()
     sma = ix.rolling(200).mean().iloc[-1]
-    ratio = ix.iloc[-1] / sma
-    new = a.state
-    if a.state == "OFF" and ratio > ENTER:
-        new = "ON"
-    elif a.state == "ON" and ratio < EXIT:
-        new = "OFF"
-    print(f"\nNDX trend gate: close {ix.iloc[-1]:,.2f} / SMA200 {sma:,.2f} = {ratio:.4f}"
-          f"  | enter>{ENTER} ({sma*ENTER:,.0f}) exit<{EXIT} ({sma*EXIT:,.0f})")
-    print(f"State: {a.state} -> {new}" + ("   *** SWITCH — rotate to the new state's targets ***" if new != a.state else ""))
+    rv = ix.pct_change().rolling(20).std().iloc[-1] * 252 ** .5
+    print(f"\nContext: ^IXIC {ix.iloc[-1]:,.2f} / SMA200 {sma:,.2f} = {ix.iloc[-1]/sma:.4f}; rv20 {rv:.2f}")
 
     val = {t: (n if t == "$CASH" else n * float(px[t].iloc[-1])) for t, n in held.items()}
     nav = sum(val.values())
-    tgt = TARGETS[new]
-    print(f"\nNAV ${nav:,.2f} — drift vs {new} targets (band: +/-5pp per sleeve; cash = fee buffer only)")
-    for t in sorted(set(val) | set(tgt)):
-        w = val.get(t, 0) / nav
-        print(f"  {t:6} {w*100:6.2f}%  target {tgt.get(t, 0)*100:5.1f}%  drift {(w-tgt.get(t, 0))*100:+6.2f}pp")
+    print(f"\nNAV ${nav:,.2f} — drift vs v3 targets (band +/-{BAND*100:.0f}pp; cash = fee buffer only)")
+    for t in sorted(set(val) | set(TARGETS)):
+        w, tg = val.get(t, 0) / nav, TARGETS.get(t, 0)
+        flag = "  <-- REBALANCE" if t != "$CASH" and abs(w - tg) > BAND else ""
+        print(f"  {t:6} {w*100:6.2f}%  target {tg*100:5.1f}%  drift {(w-tg)*100:+6.2f}pp{flag}")
 
 
 if __name__ == "__main__":
